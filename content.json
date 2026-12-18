@@ -1,7 +1,7 @@
-{"version": 3, "items": [
+{"version": 4, "items": [
   {"category": "CAFE", "type": "WORD", "english": "menu", "turkish": "menü"},
   {"category": "CAFE", "type": "WORD", "english": "water", "turkish": "su"},
-  {"category": "CAFE", "type": "WORD", "english": "tea", "turkish": "çayTEST"},
+  {"category": "CAFE", "type": "WORD", "english": "tea", "turkish": "çay"},
   {"category": "CAFE", "type": "WORD", "english": "coffee", "turkish": "kahve"},
   {"category": "CAFE", "type": "WORD", "english": "bill", "turkish": "hesap"},
   {"category": "CAFE", "type": "WORD", "english": "table", "turkish": "masa"},
