@@ -70,6 +70,8 @@ def is_good_candidate(entry):
     if not re.fullmatch(r"[a-z]{3,14}", word):   # tek, küçük harfli, kısa kelime
         return False
     tags = entry.get("tags", [])
+    if word.endswith("s") and not word.endswith("ss"):   # çoğul kelimeleri atla
+        return False
     if "n" not in tags:                          # sadece isim (ders için en kullanışlısı)
         return False
     frequency = 0.0
@@ -144,8 +146,10 @@ def translate(word):
     else:
         translation = main_text
 
-    translation = normalize_translation(translation)
-    if not translation or len(translation.split()) > 3 or re.search(r"\d", translation):
+    translation = normalize_translation(translation).strip(" .;:,!?")
+    if not re.search(r"[a-zçğıöşüA-ZÇĞİÖŞÜ]", translation):
+        return None
+    if len(translation.split()) > 3 or re.search(r"\d", translation):
         return None
     if turkish_lower(translation) == word:   # çevrilmemiş, olduğu gibi kalmış
         return None
