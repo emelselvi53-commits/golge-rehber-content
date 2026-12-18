@@ -25,9 +25,9 @@ from collections import defaultdict
 CONTENT_FILE = "content.json"
 USER_AGENT = "GolgeRehber-content-bot/1.0 (university student project)"
 
-NEW_WORDS_PER_CATEGORY = 5      # bir çalıştırmada kategori başına en fazla yeni kelime
+NEW_WORDS_PER_CATEGORY = 10     # bir çalıştırmada kategori başına en fazla yeni kelime
 MAX_WORDS_PER_CATEGORY = 100    # havuz bu sayıya ulaşınca o kategoriye ekleme durur
-MAX_TRANSLATE_TRIES = 15        # kategori başına en fazla çeviri denemesi
+MAX_TRANSLATE_TRIES = 25        # kategori başına en fazla çeviri denemesi
 MIN_FREQUENCY = 1.0             # Datamuse sıklığı (milyon kelimede kaç kez); çok nadir kelimeleri eler
 SLEEP_SECONDS = 1.0             # servislere nazik davranmak için istekler arası bekleme
 
