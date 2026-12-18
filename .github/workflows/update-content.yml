@@ -7,7 +7,6 @@ on:
 
 permissions:
   contents: write
-  pull-requests: write
 
 jobs:
   update:
@@ -19,27 +18,17 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Yeni kelimeleri bul ve cevir
+      - name: Yeni kelime onerilerini bul ve cevir
         run: python scripts/update_content.py
 
-      - name: Degisiklik varsa Pull Request ac
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Degisiklik varsa suggestions.json dosyasini kaydet
         run: |
-          if [ -z "$(git status --porcelain content.json)" ]; then
-            echo "Yeni kelime yok, PR acilmadi."
+          if [ -z "$(git status --porcelain suggestions.json)" ]; then
+            echo "Yeni oneri yok, bir sey kaydedilmedi."
             exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git checkout -B auto/new-words
-          git add content.json
-          git commit -m "content: add new words"
-          git push --force origin auto/new-words
-          if [ -z "$(gh pr list --head auto/new-words --state open --json number --jq '.[].number')" ]; then
-            gh pr create --base main --head auto/new-words \
-              --title "content: new words (needs review)" \
-              --body "Otomatik bulunan yeni kelimeler. Files changed sekmesinde eklenen satirlari oku. Yanlis ceviri varsa o satiri duzelt ya da sil, sonra Merge et."
-          else
-            echo "Acik bir PR zaten var, guncellendi."
-          fi
+          git add suggestions.json
+          git commit -m "content: add new word suggestions"
+          git push origin HEAD:main
