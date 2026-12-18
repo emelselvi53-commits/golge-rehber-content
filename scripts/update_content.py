@@ -1,16 +1,17 @@
 #!/usr/bin/env python3
 """
-Gölge Rehber: content.json dosyasına yeni İngilizce kelimeler ekler.
+Gölge Rehber: yeni İngilizce kelime ÖNERİLERİ bulur ve suggestions.json dosyasına yazar.
 
 1. Datamuse (ücretsiz) ile her kategori için ilişkili İngilizce kelime adayları bulunur.
 2. MyMemory (ücretsiz) ile adaylar Türkçeye çevrilir.
-3. Yeni kelimeler content.json'a eklenir ve "version" bir artırılır.
+3. Yeni öneriler suggestions.json'a eklenir.
 
-Bu betik sadece dosyayı değiştirir. Değişikliği Pull Request olarak açmak
-GitHub Actions dosyasının işidir; kelimeleri insan onaylar.
+content.json'a DOKUNMAZ. Önerileri uygulamadaki admin paneli gösterir,
+kelimeyi kabul etmek, reddetmek ya da düzenlemek orada yapılır.
+Bir öneri dosyadan hiç silinmez: böylece reddedilen kelime bir daha önerilmez.
 
 Kullanım:
-    python scripts/update_content.py            # content.json'ı günceller
+    python scripts/update_content.py            # suggestions.json'ı günceller
     python scripts/update_content.py --dry-run  # sadece ne ekleyeceğini yazar
 """
 import json
@@ -23,11 +24,12 @@ import urllib.request
 from collections import defaultdict
 
 CONTENT_FILE = "content.json"
+SUGGESTIONS_FILE = "suggestions.json"
 USER_AGENT = "GolgeRehber-content-bot/1.0 (university student project)"
 
-NEW_WORDS_PER_CATEGORY = 10     # bir çalıştırmada kategori başına en fazla yeni kelime
-MAX_WORDS_PER_CATEGORY = 100    # havuz bu sayıya ulaşınca o kategoriye ekleme durur
-MAX_TRANSLATE_TRIES = 25        # kategori başına en fazla çeviri denemesi
+NEW_WORDS_PER_CATEGORY = 8      # bir çalıştırmada kategori başına en fazla yeni öneri
+MAX_SUGGESTIONS_PER_CATEGORY = 150  # dosyadaki toplam öneri sayısı bu sayıya ulaşınca o kategori durur
+MAX_TRANSLATE_TRIES = 20        # kategori başına en fazla çeviri denemesi
 MIN_FREQUENCY = 1.0             # Datamuse sıklığı (milyon kelimede kaç kez); çok nadir kelimeleri eler
 SLEEP_SECONDS = 1.0             # servislere nazik davranmak için istekler arası bekleme
 
@@ -156,46 +158,44 @@ def translate(word):
     return translation
 
 
-# ---------- content.json okuma/yazma ----------
+# ---------- dosya okuma/yazma ----------
 
-def load_content():
+def load_known_words():
+    """content.json'daki kelimeler: bunlar zaten listede, tekrar önerilmez."""
+    if not os.path.exists(CONTENT_FILE):
+        return set()
     with open(CONTENT_FILE, encoding="utf-8") as file:
         data = json.load(file)
-    return data["version"], data["items"]
+    return {item["english"].lower() for item in data["items"] if item["type"] == "WORD"}
 
 
-def save_content(version, items):
-    categories = []
-    for item in items:
-        if item["category"] not in categories:
-            categories.append(item["category"])
+def load_suggestions():
+    if not os.path.exists(SUGGESTIONS_FILE):
+        return []
+    with open(SUGGESTIONS_FILE, encoding="utf-8") as file:
+        return json.load(file)["items"]
 
-    blocks = []
-    for category in categories:
-        lines = []
-        for kind in ("WORD", "PHRASE"):
-            for item in items:
-                if item["category"] == category and item["type"] == kind:
-                    lines.append("    " + json.dumps(item, ensure_ascii=False))
-        blocks.append(",\n".join(lines))
-    text = '{"version": %d, "items": [\n%s\n]}\n' % (version, ",\n\n".join(blocks))
+
+def save_suggestions(items):
+    lines = ["    " + json.dumps(item, ensure_ascii=False) for item in items]
+    text = '{"items": [\n%s\n]}\n' % ",\n".join(lines)
     json.loads(text)   # yazmadan önce son kontrol: geçerli JSON mu?
-    with open(CONTENT_FILE, "w", encoding="utf-8") as file:
+    with open(SUGGESTIONS_FILE, "w", encoding="utf-8") as file:
         file.write(text)
 
 
 def main():
     dry_run = "--dry-run" in sys.argv
-    version, items = load_content()
-    known_words = {item["english"].lower() for item in items}
+    suggestions = load_suggestions()
+    known_words = load_known_words() | {item["english"].lower() for item in suggestions}
     added = []
 
     try:
         for category in SEEDS:
-            current = sum(1 for i in items if i["category"] == category and i["type"] == "WORD")
-            room = min(NEW_WORDS_PER_CATEGORY, MAX_WORDS_PER_CATEGORY - current)
+            current = sum(1 for i in suggestions if i["category"] == category)
+            room = min(NEW_WORDS_PER_CATEGORY, MAX_SUGGESTIONS_PER_CATEGORY - current)
             if room <= 0:
-                print(f"{category}: havuz dolu ({current} kelime), atlandı")
+                print(f"{category}: öneri dosyası dolu ({current} öneri), atlandı")
                 continue
             print(f"{category}: aday aranıyor...")
             tries, found = 0, 0
@@ -208,23 +208,23 @@ def main():
                     print(f"  - {word}: güvenilir çeviri yok, atlandı")
                     continue
                 print(f"  + {word} = {turkish}")
-                new_item = {"category": category, "type": "WORD", "english": word, "turkish": turkish}
-                items.append(new_item)
+                new_item = {"category": category, "english": word, "turkish": turkish}
+                suggestions.append(new_item)
                 known_words.add(word)
                 added.append(new_item)
                 found += 1
     except QuotaError as error:
         print(f"! {error}; şimdiye kadar bulunanlar kaydedilecek")
 
-    print(f"\nToplam {len(added)} yeni kelime.")
+    print(f"\nToplam {len(added)} yeni öneri.")
     if not added:
         print("Değişiklik yok, dosya yazılmadı.")
         return
     if dry_run:
         print("--dry-run: dosya yazılmadı.")
         return
-    save_content(version + 1, items)
-    print(f"content.json yazıldı, yeni sürüm: {version + 1}")
+    save_suggestions(suggestions)
+    print(f"{SUGGESTIONS_FILE} yazıldı, toplam {len(suggestions)} öneri.")
 
 
 if __name__ == "__main__":
